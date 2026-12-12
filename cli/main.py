@@ -57,6 +57,28 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Queue a live job; dry-run is the safe default",
     )
+    
+    watch_parser = subparsers.add_parser("watch", help="Watch mode: repeatedly view videos")
+    watch_parser.add_argument("url", help="YouTube video URL to watch")
+    watch_parser.add_argument(
+        "--mode", 
+        choices=["repeated", "linear", "explore"],
+        default="repeated",
+        help="Watch mode type (default: repeated)",
+    )
+    watch_parser.add_argument(
+        "--dry-run", 
+        action="store_true",
+        default=True,
+        help="Preview actions without executing (default)",
+    )
+    watch_parser.add_argument(
+        "--max-cycles",
+        type=int,
+        default=10,
+        help="Maximum number of return cycles (default: 10)",
+    )
+    
     return parser
 
 
