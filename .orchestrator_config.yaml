@@ -1,0 +1,50 @@
+# Orchestrator Configuration for Video Bot
+# Routes tasks between orchestrator and coding models
+
+orchestrator:
+  model: qwen3.5-9b      # Qwen3.5 handles coordination, routing, context management
+  provider: custom       # Your local/custom deployment
+  max_concurrent_subagents: 4
+  
+routing:
+  qwen3.5:
+    role: orchestrator   # Task planning, API coordination, decision making
+    capabilities:
+      - task_planning
+      - route_to_coding_model
+      - handle_user_messages
+      - manage_context
+      - error_recovery
+      
+  gpt5.6-luna:
+    role: coder          # Heavy coding, implementation, complex transformations
+    capabilities:
+      - code_generation
+      - unit_testing
+      - refactoring
+      - file_creation
+      - api_implementation
+    
+  delegation_rules:
+    - pattern: "create new file"
+      target: gpt5.6-luna
+    
+    - pattern: "write tests"
+      target: gpt5.6-luna
+      
+    - pattern: "fix code"
+      target: gpt5.6-luna
+      
+    - pattern: "explain architecture"
+      target: qwen3.5
+    
+    - pattern: "route task"
+      target: qwen3.5
+
+api_settings:
+  qwen3.5_endpoint: http://localhost:11434/api/generate
+  gpt5.6_luna_endpoint: https://your-luna-api.com/v1/chat/completions
+  
+model_weights:
+  orchestrator_load: 60%   # Qwen3.5 handles most routing/coordination overhead
+  coding_workload: 40%     # GPT-5.6 Luna does heavy lifting for code

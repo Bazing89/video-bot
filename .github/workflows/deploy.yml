@@ -1,0 +1,59 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        default: 'staging'
+        options:
+          - staging
+          - production
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Install dependencies
+      run: |
+        pip install --no-cache-dir -r requirements.txt
+    
+    - name: Run tests before deploy
+      run: |
+        pytest tests/ -q --tb=short
+    
+    - name: Build Docker image
+      run: |
+        docker build -t video-bot-api:${{ github.sha }} .
+    
+    - name: Deploy to staging
+      if: github.event.inputs.environment == 'staging' || github.ref == 'refs/heads/staging'
+      env:
+        DEPLOY_TARGET: staging
+        ENVIRONMENT_VAR: ${{ secrets.STAGING_ENV_VARS }}
+      run: |
+        echo "Deploying to staging environment"
+        # Add your deployment commands here
+        # kubectl set image deployment/video-bot-api=... || true
+    
+    - name: Deploy to production
+      if: github.event.inputs.environment == 'production' || github.ref == 'refs/heads/main'
+      env:
+        DEPLOY_TARGET: production
+        ENVIRONMENT_VAR: ${{ secrets.PRODUCTION_ENV_VARS }}
+      run: |
+        echo "Deploying to production environment"
+        # Add your production deployment commands here
+        # kubectl set image deployment/video-bot-api=...
