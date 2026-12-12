@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 from api.routes.views import router as views_router
 from api.routes.auth import router as auth_router
-from api.routes.analytics import router as analytics_router
+from api.routes.verification import router as verification_router  # NEW: View verification endpoints
 from models.user import Base, get_db
 from redis import Redis
 
@@ -79,7 +79,7 @@ async def live_check():
 # Mount routers
 app.include_router(views_router, prefix="/api/v1/views", tags=["Views"])
 app.include_router(auth_router, prefix="/api/v1/auth", tags=["Authentication"])
-app.include_router(analytics_router, prefix="/api/v1/analytics", tags=["Analytics"])
+app.include_router(verification_router, prefix="/api/v1/verify", tags=["Verification"])
 
 # Import OAuth2 for future use (defined in auth.py)
 oauth2_scheme = OAuth2PasswordBearer(tokenName="access_token")
