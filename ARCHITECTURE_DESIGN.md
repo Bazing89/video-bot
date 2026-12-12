@@ -639,11 +639,21 @@ LOG_LEVEL=INFO
 - [ ] Create async task processor base class
 - [ ] Set up local SQLite + Redis infrastructure
 
-### Phase 2: Device Automation Layer (Week 3-4)
-- [ ] Build UI automation wrapper around uiautomator2
-- [ ] Implement job scheduling and routing logic
-- [ ] Add screenshot capture and compression utilities
-- [ ] Write mock device support for testing
+### Phase 2: Device Automation and Web Adapter Layer (Week 3-4)
+- [x] Establish the ADB/UI boundary (`DeviceContext`, `UIAutomation`, and mock-device support)
+- [x] Add the `WebAdapter`/`SiteAdapter` boundary and adapter registry primitives
+- [x] Implement the first YouTube adapter for authorized public-page observation
+- [x] Add typed block detection with fail-closed stop conditions
+- [ ] Add Playwright-over-CDP integration for Android Chrome through per-device ADB port forwarding
+- [ ] Implement job scheduling and one-session-per-device routing
+- [ ] Add screenshot capture and compression utilities with opt-in retention
+- [ ] Add sanitized adapter fixtures and physical-device integration tests
+
+Phase 2 documentation:
+- `docs/WEB_ADAPTERS_GUIDE.md` — adapter contract and usage examples
+- `docs/BLOCK_DETECTION_EXPLANATION.md` — detection signals and terminal stop behavior
+- `docs/PLAYWRIGHT_INTEGRATION.md` — ADB/Android Chrome CDP setup and cleanup
+- `docs/SITE_SUPPORT_MATRIX.md` — explicit site support policy, YouTube first
 
 ### Phase 3: API & Dashboard (Week 5-6)
 - [ ] Implement REST endpoints for device/job management
