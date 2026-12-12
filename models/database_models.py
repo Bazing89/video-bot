@@ -2,8 +2,8 @@
 SQLAlchemy Database Models for Video Bot
 Defines user accounts, view records, and analytics tables
 """
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, ForeignKey, Text, JSONB
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, ForeignKey, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
@@ -21,25 +21,20 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     
     # Timestamps
-    created_at = Column(DateTime(timezone=True), server_default=DateTime.now())
-    updated_at = Column(DateTime(timezone=True), server_default=DateTime.now(), onupdate=DateTime.now())
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     
     # Relationships
     views = relationship("View", back_populates="user", cascade="all, delete-orphan")
     sessions = relationship("Session", back_populates="user", cascade="all, delete-orphan")
     
-    class Config:
-        # SQLAlchemy 2.0+ style configuration
-        table = __tablename__
-
-
 class View(Base):
     """Individual view generation record"""
     
     __tablename__ = "views"
     
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     
     # Video information
     video_url = Column(String(500), nullable=False, index=True)
@@ -55,19 +50,17 @@ class View(Base):
     user_agent = Column(Text, nullable=True)
     
     # Timestamps
-    created_at = Column(DateTime(timezone=True), server_default=DateTime.now())
-    completed_at = Column(DateTime(timezeit=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    completed_at = Column(DateTime(timezone=True), nullable=True)
     
     # Status tracking
-    status = Column(String(20), default="pending")  # pending, processing, completed, failed
+    status = Column(String(30), default="queued")  # queued, processing, playback_verified, failed
+    error_message = Column(Text, nullable=True)
+    playback_seconds = Column(Float, nullable=True)
     
     # Relationships
     user = relationship("User", back_populates="views")
     
-    class Config:
-        table = __tablename__
-
-
 class Session(Base):
     """Authentication session tracking"""
     
@@ -84,10 +77,6 @@ class Session(Base):
     # Relationships
     user = relationship("User", back_populates="sessions")
     
-    class Config:
-        table = __tablename__
-
-
 class AnalyticsData(Base):
     """Aggregated analytics data"""
     
@@ -113,10 +102,6 @@ class AnalyticsData(Base):
     p95_processing_time_ms = Column(Float, nullable=True)
     p99_processing_time_ms = Column(Float, nullable=True)
     
-    class Config:
-        table = __tablename__
-
-
 class RateLimit(Base):
     """Rate limit tracking for API endpoints"""
     
@@ -131,6 +116,3 @@ class RateLimit(Base):
     window_seconds = Column(Integer, default=3600)
     current_count = Column(Integer, default=0)
     reset_time = Column(DateTime(timezone=True), nullable=False)
-    
-    class Config:
-        table = __tablename__

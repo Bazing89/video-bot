@@ -87,12 +87,36 @@ class YouTubeViewBot:
                 "engagement": engagement,
                 "navigation_time": time.time() - self._start_time if hasattr(self, '_start_time') else 0
             }
+
         except Exception as e:
             return {
                 "status": "error",
                 "message": str(e),
                 "video_id": None
             }
+
+    async def verify_authorized_playback(self, url: str, minimum_seconds: float = 5.0) -> dict:
+        """Verify playback for an explicitly authorized video.
+
+        This is a QA-style check: it only reports that the player advanced for
+        the requested duration. It does not claim that YouTube counted a view.
+        """
+        try:
+            self.page = await self.context.new_page()
+            await self.page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+            video = await self.page.query_selector("video")
+            if video is None:
+                return {"status": "error", "message": "No HTML video player was found."}
+            await video.evaluate("(element) => element.muted = true")
+            await video.evaluate("(element) => element.play()")
+            await asyncio.sleep(minimum_seconds)
+            current_time = await video.evaluate("(element) => element.currentTime")
+            await video.evaluate("(element) => element.pause()")
+            if current_time < minimum_seconds - 1:
+                return {"status": "error", "message": "The player did not advance for the required duration."}
+            return {"status": "success", "playback_seconds": current_time}
+        except Exception as exc:
+            return {"status": "error", "message": str(exc)}
     
     async def simulate_engagement(self) -> dict:
         """
@@ -218,5 +242,14 @@ async def generate_view_with_bot(url: str, headless: bool = False) -> dict:
     bot = await start_bot(headless=headless)
     try:
         return await bot.generate_view(url)
+    finally:
+        await bot.close()
+
+
+async def verify_authorized_playback(url: str, minimum_seconds: float = 5.0) -> dict:
+    """Run the non-metric playback verification flow for an authorized video."""
+    bot = await start_bot(headless=True)
+    try:
+        return await bot.verify_authorized_playback(url, minimum_seconds)
     finally:
         await bot.close()

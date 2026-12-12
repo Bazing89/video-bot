@@ -28,10 +28,10 @@ logs:
 
 # API Endpoints
 health-check:
-	curl http://localhost:8000/health
+	curl http://localhost:8001/health
 
 api-docs:
-	open http://localhost:8000/docs
+	open http://localhost:8001/docs
 
 # Database
 db-migrate:

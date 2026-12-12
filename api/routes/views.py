@@ -1,145 +1,128 @@
-"""
-Views API routes - Handle view generation requests and statistics
-"""
-from fastapi import APIRouter, Depends, HTTPException, status, Body
-from pydantic import BaseModel, Field
-from typing import List, Optional
+"""Persistent authorized playback-verification jobs."""
+
 import json
+import re
+from datetime import datetime, timezone
+from typing import List, Optional
+
+from fastapi import APIRouter, Body, HTTPException, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+
+from models.database_models import View
 
 router = APIRouter()
+VIDEO_ID_PATTERN = re.compile(r"(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/shorts/)([^&?/]+)", re.I)
 
 
-# Pydantic models for request/response validation
 class ViewGenerateRequest(BaseModel):
-    """Request model for generating a new view"""
-    
-    video_url: str = Field(
-        ..., 
-        description="Full YouTube video URL",
-        min_length=1,
-        max_length=500,
-        pattern=r"^(https?://)?(www\.)?(youtube\.com|youtu\.be)/.*$"
-    )
-    device_type: Optional[str] = Field(
-        default="desktop",
-        description="Device type to simulate (desktop, mobile, tablet)",
-        pattern=r"^(mobile|desktop|tablet)$"
-    )
+    video_url: str = Field(..., min_length=1, max_length=500, pattern=r"^(https?://)?(www\.)?(youtube\.com|youtu\.be)/.*$")
+    device_type: Optional[str] = Field(default="desktop", pattern=r"^(mobile|desktop|tablet)$")
 
 
 class ViewStatsResponse(BaseModel):
-    """Response model for view statistics"""
-    
-    total_views: int = Field(description="Total views generated")
-    unique_users: int = Field(description="Number of unique users")
-    platforms: List[str] = Field(description="Platforms used (mobile, desktop, tablet)")
-    success_rate: float = Field(description="Success percentage")
+    total_views: int
+    unique_users: int
+    platforms: List[str]
+    success_rate: float
+
+
+def extract_video_id(url: str) -> Optional[str]:
+    match = VIDEO_ID_PATTERN.search(url)
+    return match.group(1) if match else None
+
+
+async def get_view(request: Request, view_id: int) -> View:
+    async with request.app.state.session_factory() as session:
+        view = await session.get(View, view_id)
+        if view is None:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return view
 
 
 @router.get("/")
-async def list_views():
-    """List all views (placeholder for database integration)"""
-    return {
-        "message": "Views endpoint ready",
-        "note": "Database models defined in models/database_models.py"
-    }
+async def list_views(request: Request):
+    async with request.app.state.session_factory() as session:
+        result = await session.execute(select(View).order_by(View.created_at.desc()).limit(50))
+        views = result.scalars().all()
+        return [{"id": view.id, "video_id": view.video_id, "status": view.status, "created_at": view.created_at} for view in views]
 
 
-@router.post("/generate")
-async def generate_view(request: ViewGenerateRequest):
-    """
-    Generate a new view request
-    
-    Args:
-        request: Video URL and device preference
-        
-    Returns:
-        Processing result with view ID
-    """
-    # Extract video ID from URL
-    video_id = None
-    if "youtube.com/watch?v=" in request.video_url:
-        video_id = request.video_url.split("v=")[-1].split("&")[0]
-    elif "youtu.be/" in request.video_url:
-        video_id = request.video_url.split("/")[2]
-    
-    # Simulate async processing (replace with actual browser automation)
-    import asyncio
-    
-    async def simulate_view_processing(video_id: str):
-        """Simulate view generation process"""
-        await asyncio.sleep(3)  # Simulate minimum YouTube view time
-        
+@router.post("/generate", status_code=status.HTTP_202_ACCEPTED)
+async def generate_view(request: Request, payload: ViewGenerateRequest):
+    video_id = extract_video_id(payload.video_url)
+    if not video_id:
+        raise HTTPException(status_code=422, detail="Could not extract a YouTube video ID.")
+
+    async with request.app.state.session_factory() as session:
+        view = View(
+            video_url=payload.video_url,
+            video_id=video_id,
+            device_type=payload.device_type,
+            status="queued",
+            created_at=datetime.now(timezone.utc),
+        )
+        session.add(view)
+        await session.commit()
+        await session.refresh(view)
+        request.app.state.redis.lpush(
+            "playback_jobs",
+            json.dumps({"view_id": view.id, "video_id": video_id, "video_url": payload.video_url}),
+        )
         return {
+            "job_id": view.id,
             "video_id": video_id,
-            "status": "completed",
-            "processed_at": None
+            "status": view.status,
+            "message": "Playback verification queued.",
         }
-    
-    result = await simulate_view_processing(video_id)
-    
-    return {
-        "message": f"View request queued for processing: {result['video_id']}",
-        "status": result["status"],
-        "note": "For actual implementation, use bot/youtube_player.py"
-    }
+
+
+@router.get("/generate/{view_id}")
+async def get_generation_status(request: Request, view_id: int):
+    async with request.app.state.session_factory() as session:
+        view = await session.get(View, view_id)
+        if view is None:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return {
+            "job_id": view.id,
+            "video_id": view.video_id,
+            "status": view.status,
+            "error": view.error_message,
+            "playback_seconds": view.playback_seconds,
+            "completed_at": view.completed_at,
+        }
 
 
 @router.post("/generate-batch")
-async def generate_views_batch(requests: List[ViewGenerateRequest] = Body(...)):
-    """
-    Batch process multiple view requests
-    
-    Args:
-        requests: List of ViewGenerateRequest objects
-        
-    Returns:
-        Processing results for all requests
-    """
+async def generate_views_batch(request: Request, requests: List[ViewGenerateRequest] = Body(...)):
     results = []
-    
-    for req in requests:
-        # Extract video ID
-        video_id = None
-        if "youtube.com/watch?v=" in req.video_url:
-            video_id = req.video_url.split("v=")[-1].split("&")[0]
-        elif "youtu.be/" in req.video_url:
-            video_id = req.video_url.split("/")[2]
-        
-        results.append({
-            "video_url": req.video_url,
-            "device_type": req.device_type,
-            "video_id": video_id,
-            "status": "queued"
-        })
-    
-    return {
-        "total_requests": len(requests),
-        "processed": len(results),
-        "results": results
-    }
+    for payload in requests:
+        results.append(await generate_view(request, payload))
+    return {"total_requests": len(results), "processed": len(results), "results": results}
 
 
 @router.delete("/{view_id}")
-async def delete_view(view_id: int):
-    """Delete a specific view (admin operation)"""
-    # Placeholder for admin deletion logic
-    return {
-        "message": f"View {view_id} deleted",
-        "note": "Implementation pending database integration"
-    }
+async def delete_view(request: Request, view_id: int):
+    async with request.app.state.session_factory() as session:
+        view = await session.get(View, view_id)
+        if view is None:
+            raise HTTPException(status_code=404, detail="Job not found")
+        await session.delete(view)
+        await session.commit()
+    return {"message": f"Job {view_id} deleted"}
 
 
 @router.get("/stats")
-async def get_view_stats():
-    """Get aggregated view statistics"""
-    
-    # Mock statistics (replace with database queries)
-    stats = {
-        "total_views": 15234,
-        "unique_users": 892,
-        "platforms": ["desktop", "mobile", "tablet"],
-        "success_rate": 97.5
-    }
-    
-    return ViewStatsResponse(**stats)
+async def get_view_stats(request: Request):
+    async with request.app.state.session_factory() as session:
+        total = await session.scalar(select(func.count(View.id))) or 0
+        verified = await session.scalar(select(func.count(View.id)).where(View.status == "playback_verified")) or 0
+        users = await session.scalar(select(func.count(func.distinct(View.user_id)))) or 0
+        platform_rows = await session.execute(select(View.device_type).where(View.device_type.is_not(None)).distinct())
+        platforms = [row[0] for row in platform_rows]
+    return ViewStatsResponse(
+        total_views=total,
+        unique_users=users,
+        platforms=platforms,
+        success_rate=round((verified / total) * 100, 2) if total else 0.0,
+    )

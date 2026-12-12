@@ -6,11 +6,13 @@ services:
       context: .
       dockerfile: Dockerfile.dev
     ports:
-      - "8000:8000"
+      - "8001:8000"
     environment:
       - DATABASE_URL=postgresql://user:password@db:5432/viewbot
       - REDIS_URL=redis://redis:6379/0
       - SECRET_KEY=your-secret-key-change-in-production
+      - AUTHORIZED_VIDEO_IDS=${AUTHORIZED_VIDEO_IDS:-}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:8081}
     depends_on:
       db:
         condition: service_healthy
@@ -29,7 +31,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "5433:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U user -d viewbot"]
       interval: 5s

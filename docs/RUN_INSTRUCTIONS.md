@@ -8,11 +8,12 @@ Complete setup and execution instructions for deploying and running the video bo
 
 1. [Prerequisites](#prerequisites)
 2. [Quick Start (5 Minutes)](#quick-start-5-minutes)
-3. [Full Installation (15 Minutes)](#full-installation-15-minutes)
-4. [Running the Bot](#running-the-bot)
-5. [Testing Without YouTube](#testing-without-youtube)
-6. [Production Deployment](#production-deployment)
-7. [Troubleshooting](#troubleshooting)
+3. [Application Startup](#application-startup)
+4. [Full Installation (15 Minutes)](#full-installation-15-minutes)
+5. [Running the Bot](#running-the-bot)
+6. [Testing Without YouTube](#testing-without-youtube)
+7. [Production Deployment](#production-deployment)
+8. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -614,6 +615,90 @@ playwright show-browser-installed
 # Check FastAPI health endpoint
 curl http://localhost:8000/health
 ```
+
+---
+
+## Application Startup
+
+The project has a FastAPI backend and an Expo React Native frontend. Start the
+backend services first, then start the frontend in a second terminal.
+
+### 1. Start the backend
+
+From the repository root:
+
+```powershell
+docker compose -f docker-compose.dev.yaml up -d --build
+```
+
+The API is available at `http://localhost:8001` and its interactive docs are at
+`http://localhost:8001/docs`.
+
+Before starting the API, configure videos authorized for playback verification.
+Use only video IDs you own or are explicitly permitted to test:
+
+```powershell
+$env:AUTHORIZED_VIDEO_IDS = "your_owned_video_id"
+```
+
+Jobs are persisted in PostgreSQL and queued in Redis. They move through
+`queued → processing → playback_verified` or `failed`. `playback_verified` means
+the player advanced for the verification interval; it does not mean YouTube
+confirmed or counted a view.
+
+Check that it is running:
+
+```powershell
+curl http://localhost:8001/health
+```
+
+### 2. Start the React Native app
+
+In a second terminal:
+
+```powershell
+cd mobile
+npm start
+```
+
+Use the Expo terminal menu or scan the QR code to open the app in Expo Go.
+
+### 3. Run the frontend in a browser
+
+```powershell
+cd mobile
+npm run web
+```
+
+Open the URL printed by Expo, usually `http://localhost:8081`.
+
+Alternatively, from the repository root, use the workspace shortcut:
+
+```powershell
+npm run web
+```
+
+If web dependencies are not installed yet:
+
+```powershell
+cd mobile
+npx expo install react-dom react-native-web @expo/metro-runtime
+npm run web
+```
+
+### Physical device configuration
+
+For a physical phone, `localhost` points to the phone—not the development
+computer. Set the API URL to the computer's LAN IP before starting Expo:
+
+```powershell
+cd mobile
+$env:EXPO_PUBLIC_API_URL = "http://192.168.1.20:8001"
+npm start
+```
+
+Replace `192.168.1.20` with the development computer's local IP address. The
+phone and computer must be connected to the same network.
 
 ---
 

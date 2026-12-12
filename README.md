@@ -67,14 +67,34 @@ nano .env  # Configure your secrets
 docker compose -f docker-compose.dev.yaml up -d --build
 
 # Access API docs
-curl http://localhost:8000/docs
+curl http://localhost:8001/docs
 ```
+
+### React Native mobile app
+
+The Expo app lives in `mobile/` and includes a paste button, YouTube URL validation,
+loading feedback, and a success confirmation after the API completes the run.
+
+```bash
+cd mobile
+npm start
+```
+
+For a physical device, point the app at the computer running the API (replace the
+address with your computer's LAN IP):
+
+```bash
+EXPO_PUBLIC_API_URL=http://192.168.1.20:8001 npm start
+```
+
+The default API URL is `http://localhost:8001`, which works in an Android emulator
+or iOS simulator when the API is running on the host machine.
 
 ### Quick Start
 
 ```bash
 # Generate first view request
-curl -X POST http://localhost:8000/api/v1/views/generate \
+curl -X POST http://localhost:8001/api/v1/views/generate \
   -H "Content-Type: application/json" \
   -d '{
     "video_url": "https://www.youtube.com/watch?v=VIDEO_ID",
@@ -82,14 +102,14 @@ curl -X POST http://localhost:8000/api/v1/views/generate \
   }'
 
 # View results
-GET http://localhost:8000/api/v1/views/stats
+GET http://localhost:8001/api/v1/views/stats
 ```
 
 ## 🔐 Authentication
 
 ```bash
 # Register new user
-curl -X POST http://localhost:8000/api/v1/auth/register \
+curl -X POST http://localhost:8001/api/v1/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "username": "your_username",

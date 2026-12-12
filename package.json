@@ -1,0 +1,10 @@
+{
+  "name": "video-bot-workspace",
+  "private": true,
+  "scripts": {
+    "web": "npm --prefix mobile run web",
+    "mobile": "npm --prefix mobile start",
+    "mobile:android": "npm --prefix mobile run android",
+    "mobile:ios": "npm --prefix mobile run ios"
+  }
+}
